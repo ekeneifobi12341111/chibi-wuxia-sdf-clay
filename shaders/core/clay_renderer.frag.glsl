@@ -184,9 +184,11 @@ void main() {
                    + vec3(0.42, 0.49, 0.60) * diffFill * 0.32 * ao
                    + vec3(0.30, 0.32, 0.36) * diffTop * 0.20 * ao;
         vec3 sss = vec3(0.26, 0.16, 0.11) * fresnel * (0.25 + 0.35 * diffKey) * (isDiorama ? 0.12 : 0.40);
-        col = clayBase * light * mix(0.32, 1.0, ao) + sss;
-        col += vec3(0.95, 0.92, 0.88) * specSoft * (isDiorama ? 0.08 : 0.13);
-        col += vec3(0.75, 0.82, 0.95) * rim * 0.30 * ao;
+        // Subtle ZBrush ClayPolish ridge-polish highlight on crisp edges (hair ridges, lapels, frog knots)
+        float curv = clamp((mapDist(p + n * 0.018) - 0.018) * 18.0, -0.25, 0.35);
+        col = clayBase * light * mix(0.30, 1.0, ao) * (1.0 + curv * 0.35) + sss;
+        col += vec3(0.96, 0.93, 0.89) * (specSoft * (isDiorama ? 0.08 : 0.14) + specCrisp * (isDiorama ? 0.02 : 0.06));
+        col += vec3(0.75, 0.82, 0.95) * rim * 0.32 * ao;
       } else if (uMatMode == 1) {
         vec3 base = isDiorama ? vec3(0.55, 0.56, 0.58) : (isProp ? vec3(0.82, 0.81, 0.79) : vec3(0.91, 0.90, 0.88));
         vec3 light = vec3(1.02, 1.00, 0.98) * diffKey * 0.86

@@ -59,23 +59,30 @@ float sdCappedCylinder(vec3 p, float h, float r) {
   return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
 }
 
-// Sculpted 2-segment curved tapered hair lock with subtle anime crest-ridge profile
+// Sculpted 2-segment curved tapered hair lock with crisp anime crest-ridge profile
 float sdHairLock(vec3 p, vec3 a, vec3 m, vec3 b, float r0, float r1, float r2) {
   float d1 = sdRoundCone(p, a, m, r0, r1);
   float d2 = sdRoundCone(p, m, b, r1, r2);
-  float body = smin(d1, d2, 0.024);
-  // Crisp outer ridge spine so clay hair clumps catch studio specular like ZBrush strokes
-  vec3 ridgeOff = normalize(m - 0.5 * (a + b) + vec3(0.0, 0.08, 0.02)) * (r1 * 0.34);
-  float r1d = sdRoundCone(p, a + ridgeOff * 0.4, m + ridgeOff, r0 * 0.45, r1 * 0.42);
-  float r2d = sdRoundCone(p, m + ridgeOff, b, r1 * 0.42, r2 * 0.45);
-  return smin(body, smin(r1d, r2d, 0.018), 0.014);
+  float body = smin(d1, d2, 0.022);
+  vec3 ridgeOff = normalize(m - 0.5 * (a + b) + vec3(0.0, 0.08, 0.03)) * (r1 * 0.36);
+  float r1d = sdRoundCone(p, a + ridgeOff * 0.35, m + ridgeOff, r0 * 0.42, r1 * 0.40);
+  float r2d = sdRoundCone(p, m + ridgeOff, b, r1 * 0.40, r2 * 0.42);
+  return smin(body, smin(r1d, r2d, 0.016), 0.012);
 }
 
-// Flat beveled cloth strap / brow stroke along a->b (avoids sausage-like round tubes)
+// Flat beveled cloth strap along a->b
 float sdFlatStroke(vec3 p, vec3 a, vec3 b, float w, float thick) {
   vec3 pa = p - a, ba = b - a;
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
   vec3 d = pa - ba * h;
-  // Anisotropic distance: thinner along Z (depth) than XY (width)
+  return length(vec3(d.x, d.y, d.z * (w / max(thick, 1e-4)))) - w;
+}
+
+// Tapered flat calligraphic stroke along a->b (for crisp brows, lashes & cloth lapels)
+float sdTaperedStroke(vec3 p, vec3 a, vec3 b, float w1, float w2, float thick) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  vec3 d = pa - ba * h;
+  float w = mix(w1, w2, h);
   return length(vec3(d.x, d.y, d.z * (w / max(thick, 1e-4)))) - w;
 }
