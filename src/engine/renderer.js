@@ -20,6 +20,14 @@ export class SdfClayRenderer {
     this.programCache = new Map();
     this.activeKey = null;
     this.activeEntry = null;
+    // Dynamic resolution state, driven by reportFrameTime().
+    this.dynScale = 1.0;
+    this.maxScale = 1.15;
+    this.ftAvg = 16.7;
+    this.targetFrameMs = 16.7;
+    this.cooldown = 0;
+    this.backoff = 30;
+    this.probing = false;
   }
 
   async activateScene(scene) {
@@ -55,13 +63,25 @@ export class SdfClayRenderer {
 
   syncSize(state) {
     const rect = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
     let scale;
     if (state.resMode === 'auto') {
-      scale = state.camera.dragging ? 0.65 : Math.min(1.15, window.devicePixelRatio || 1);
+      // Real frame-time feedback: this.dynScale is driven by reportFrameTime().
+      this.maxScale = Math.min(1.15, dpr);
+      scale = Math.max(0.35, Math.min(this.maxScale, this.dynScale));
+      if (state.camera.dragging) scale = Math.min(scale, 0.65);
     } else {
       const base = parseFloat(state.resMode) || 1.0;
       scale = state.camera.dragging ? Math.min(base, 0.75) : base;
     }
+
+    // Absolute pixel budget. Raymarching cost is linear in pixel count, so on a
+    // 4K window a nominal 1.0x would be ~8M fragments per frame. Cap the total so
+    // a large window cannot overwhelm an integrated GPU regardless of scale.
+    const MAX_PIXELS = 1.6e6;
+    const px = rect.width * rect.height * scale * scale;
+    if (px > MAX_PIXELS) scale *= Math.sqrt(MAX_PIXELS / px);
+
     const w = Math.max(2, Math.floor(rect.width * scale));
     const h = Math.max(2, Math.floor(rect.height * scale));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -70,6 +90,49 @@ export class SdfClayRenderer {
       this.gl.viewport(0, 0, w, h);
     }
     return { rect, scale };
+  }
+
+  /**
+   * Feed measured frame interval back into the dynamic resolution scale.
+   * Returns true when the scale changed enough to warrant a resize.
+   *
+   * rAF is vsync-capped, so a steady 16.7ms does not mean we have headroom — it
+   * means we are exactly at budget. The controller therefore treats "holding
+   * vsync" as a cue to probe upward, and backs off with a growing cooldown when
+   * a probe turns out to be too expensive, which prevents oscillation.
+   */
+  reportFrameTime(dtMs, state) {
+    if (state.resMode !== 'auto' || state.camera.dragging) return false;
+    this.ftAvg = this.ftAvg * 0.85 + dtMs * 0.15;
+    const prev = this.dynScale;
+    // Budget is relative to the target frame interval: a throttled animation
+    // frame is legitimately ~42ms and must not be read as an overload.
+    const budget = this.targetFrameMs;
+    const over = this.ftAvg / budget;
+
+    if (this.cooldown > 0) {
+      this.cooldown--;
+    } else if (over > 1.32) {
+      // Well over budget: scale down proportionally, harder when far over.
+      this.dynScale *= over > 2.4 ? 0.78 : 0.90;
+      // If we just probed upward and immediately fell behind, that probe was too
+      // aggressive: wait longer before trying again.
+      if (this.probing) {
+        this.backoff = Math.min(240, this.backoff * 2);
+        this.probing = false;
+      }
+      this.cooldown = 20;
+    } else if (over < 1.11 && this.dynScale < this.maxScale) {
+      // Holding the target rate: try a little more resolution.
+      this.dynScale *= 1.08;
+      this.probing = true;
+      this.cooldown = this.backoff;
+    } else {
+      this.probing = false;
+    }
+
+    this.dynScale = Math.max(0.35, Math.min(this.maxScale, this.dynScale));
+    return Math.abs(this.dynScale - prev) > 0.03;
   }
 
   render(state, rig, camPos, fov) {

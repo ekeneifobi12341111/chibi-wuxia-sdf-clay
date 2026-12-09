@@ -3,7 +3,7 @@ float mapProp_bamboo_hat(vec3 pHead, float curBest) {
   vec3 q = pHead - vec3(0.0, 0.67, -0.10);
   q.yz = rot2(-0.34) * q.yz;
   float dB = length(q) - 0.72;
-  if (dB > curBest + 0.05) return dB;
+  if (dB > 0.05) return dB;
 
   float r = length(q.xz);
   // Conical woven dome with gently drooping rim

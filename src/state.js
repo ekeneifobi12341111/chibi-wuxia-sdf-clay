@@ -18,7 +18,9 @@ export function createInitialState() {
     pose: 'apose',
     expression: 'content_smile',
     matMode: 0,
-    resMode: '1.0',
+    // Default to adaptive: on integrated GPUs a fixed 1.0x full-window march can
+    // take seconds per frame, whereas the controller finds a usable scale fast.
+    resMode: 'auto',
     lightAzDeg: 38,
     aoStrength: 1.0,
     showPlinth: true,

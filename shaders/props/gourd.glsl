@@ -3,7 +3,7 @@ float mapProp_gourd(vec3 pSpine, float curBest) {
   vec3 q = pSpine - vec3(-0.26, -0.02, 0.08);
   q.xy = rot2(0.22) * q.xy;
   float dB = length(q) - 0.22;
-  if (dB > curBest + 0.04) return dB;
+  if (dB > 0.04) return dB;
 
   float bot  = sdEllipsoid(q - vec3(0.0, -0.065, 0.0), vec3(0.075, 0.082, 0.075));
   float top  = sdEllipsoid(q - vec3(0.0,  0.045, 0.0), vec3(0.050, 0.055, 0.050));

@@ -3,7 +3,7 @@ float mapProp_mooncake(vec3 pSpine, float curBest) {
   vec3 q = pSpine - vec3(0.0, 0.16, 0.34);
   q.yz = rot2(1.42) * q.yz;
   float dB = length(q) - 0.34;
-  if (dB > curBest + 0.05) return dB;
+  if (dB > 0.05) return dB;
 
   float ang = atan(q.z, q.x);
   float r = length(q.xz);

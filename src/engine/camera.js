@@ -59,6 +59,17 @@ export class OrbitCameraController {
     cam.dist += (cam.targetDist - cam.dist) * lerp;
     for (let i = 0; i < 3; i++) cam.target[i] += (cam.targetCenter[i] - cam.target[i]) * lerp;
 
+    // Exponential damping never reaches the target exactly, so expose an explicit
+    // settled flag. The render loop uses it to know when it may stop redrawing.
+    const eps = 1e-4;
+    this.settled = !cam.dragging && !this.state.turntable
+      && Math.abs(cam.targetYaw - cam.yaw) < eps
+      && Math.abs(cam.targetPitch - cam.pitch) < eps
+      && Math.abs(cam.targetDist - cam.dist) < eps
+      && Math.abs(cam.targetCenter[0] - cam.target[0]) < eps
+      && Math.abs(cam.targetCenter[1] - cam.target[1]) < eps
+      && Math.abs(cam.targetCenter[2] - cam.target[2]) < eps;
+
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
     return [

@@ -2,8 +2,11 @@
 // MASTER SCULPT PASS 2: GARAGE-KIT LAYERED HANFU, BIJIA VEST, HANDS & BOOTS
 // =========================================================================
 float mapTorso(vec3 pSpine, vec3 pRoot, float curBest) {
+  // Unconditional conservative bound: curBest is 1e5 on the first call, so the
+  // old curBest-relative test never fired and the full ~45-primitive torso stack
+  // ran on every march step.
   float dBound = length(pSpine - vec3(0.0, 0.16, 0.0)) - 0.50;
-  if (dBound > curBest + 0.06) return dBound;
+  if (dBound > 0.06) return dBound;
 
   // Inner chibi torso & neck with clean collar-neck separation recess
   float chest = sdRoundCone(pSpine, vec3(0.0, 0.02, 0.0), vec3(0.0, 0.34, 0.0), 0.210, 0.170);
@@ -95,7 +98,7 @@ float mapArm(vec3 pUpper, vec3 pFore, float side, float curBest) {
     length(pUpper - vec3(side * 0.10, 0.0, 0.0)) - 0.24,
     length(pFore  - vec3(side * 0.15, 0.0, 0.0)) - 0.30
   );
-  if (dBound > curBest + 0.05) return dBound;
+  if (dBound > 0.05) return dBound;
 
   // Wide Hanfu sleeve with natural gravity drape & rolled cuff lip
   float upperSleeve = sdRoundCone(pUpper, vec3(0.0), vec3(side * 0.19, 0.0, 0.0), 0.070, 0.095);
@@ -130,7 +133,7 @@ float mapLeg(vec3 pThigh, vec3 pShin, float curBest) {
     length(pThigh - vec3(0.0, -0.12, 0.0)) - 0.26,
     length(pShin  - vec3(0.0, -0.15, 0.03)) - 0.27
   );
-  if (dBound > curBest + 0.05) return dBound;
+  if (dBound > 0.05) return dBound;
 
   // Baggy lantern trousers ballooning over boot top with gathered tuck-in pleats
   float thighPant = sdRoundCone(pThigh, vec3(0.0, 0.02, 0.0), vec3(0.0, -0.22, 0.0), 0.128, 0.146);

@@ -64,6 +64,10 @@ float sdHairLock(vec3 p, vec3 a, vec3 m, vec3 b, float r0, float r1, float r2) {
   float d1 = sdRoundCone(p, a, m, r0, r1);
   float d2 = sdRoundCone(p, m, b, r1, r2);
   float body = smin(d1, d2, 0.022);
+  // Crest-ridge LOD: the ridge only perturbs the surface by ~r1*0.4 and never
+  // moves the silhouette, so it is invisible beyond a few ridge radii. Skipping
+  // it halves the cost of the ~25 hair locks for every far march step.
+  if (body > r1 * 1.6 + 0.012) return body;
   vec3 ridgeOff = normalize(m - 0.5 * (a + b) + vec3(0.0, 0.08, 0.03)) * (r1 * 0.36);
   float r1d = sdRoundCone(p, a + ridgeOff * 0.35, m + ridgeOff, r0 * 0.42, r1 * 0.40);
   float r2d = sdRoundCone(p, m + ridgeOff, b, r1 * 0.40, r2 * 0.42);

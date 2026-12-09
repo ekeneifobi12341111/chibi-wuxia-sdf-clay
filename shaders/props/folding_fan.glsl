@@ -3,7 +3,7 @@ float mapProp_folding_fan(vec3 pFore, float curBest) {
   vec3 q = pFore - vec3(0.32, 0.02, 0.02);
   q.xy = rot2(-0.25) * q.xy;
   float dB = length(q - vec3(0.18, 0.0, 0.0)) - 0.44;
-  if (dB > curBest + 0.05) return dB;
+  if (dB > 0.05) return dB;
 
   float r = length(q.xy);
   float ang = atan(q.y, q.x);

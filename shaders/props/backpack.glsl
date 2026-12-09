@@ -2,7 +2,7 @@
 float mapProp_backpack(vec3 pSpine, float curBest) {
   vec3 q = pSpine - vec3(0.0, 0.15, -0.25);
   float dB = length(q) - 0.28;
-  if (dB > curBest + 0.04) return dB;
+  if (dB > 0.04) return dB;
 
   float body = sdRoundBox(q, vec3(0.13, 0.14, 0.08), 0.045);
   float flap = sdRoundBox(q - vec3(0.0, 0.06, -0.04), vec3(0.135, 0.065, 0.065), 0.032);

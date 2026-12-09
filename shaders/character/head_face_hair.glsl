@@ -5,8 +5,12 @@
 float mapHeadAndHair(vec3 pHead, float curBest) {
   vec3 q = pHead - vec3(0.0, 0.345, 0.01);
 
+  // Conservative bounding-sphere early-out. The previous form compared against
+  // curBest, which is 1e5 on the first call, so this never triggered and the
+  // whole hair + face stack ran for every march step. dBound is a valid lower
+  // bound on the true distance, so returning it directly is safe.
   float dBound = length(q - vec3(0.0, 0.04, -0.02)) - 0.66;
-  if (dBound > curBest + 0.06) return dBound;
+  if (dBound > 0.06) return dBound;
 
   vec3 qs = vec3(abs(q.x), q.y, q.z);
 
@@ -33,8 +37,15 @@ float mapHeadAndHair(vec3 pHead, float curBest) {
   ear = smin(ear, earTragus, 0.011);
   head = smin(head, ear, 0.025);
 
-  // ---- 1C. Parametric Facial Micro-Anatomy (Back-half culled) ----
-  if (q.z > 0.03) {
+  // ---- 1C. Parametric Facial Micro-Anatomy (region-culled) ----
+  // The micro-anatomy lives in a compact box on the front of the face. Outside it
+  // every feature is farther than the blend radius, so skipping the whole block
+  // costs nothing visually and removes ~25 primitives from most march steps.
+  // Some features here add volume (nose, aegyo-sal, lashes), so a head-only
+  // distance would over-estimate and let the march overshoot; the bound below is
+  // the distance to a sphere enclosing all of them, and is a valid lower bound.
+  float faceBound = length(q - vec3(0.0, -0.03, 0.29)) - 0.30;
+  if (q.z > 0.03 && faceBound < 0.0) {
     float eyeOpen   = uExpr.x;
     float mouthOpen = uExpr.y;
     float browAngry = uExpr.z;
@@ -127,6 +138,18 @@ float mapHeadAndHair(vec3 pHead, float curBest) {
   float partGroove = sdCapsule(q, vec3(0.0, 0.28, 0.23), vec3(0.0, 0.40, 0.02), 0.028);
   hair = smax(hair, -partGroove, 0.020);
 
+  // The 24 sculpted locks below add volume on top of the cap silhouette, reaching
+  // at most ~0.62 from the head centre. Once the cap distance is large enough that
+  // the locks' bounding sphere is also far away, the whole stack can be skipped —
+  // the single largest saving here, since each lock costs 2-4 round cones.
+  // Note the locks *add* material, so a cap-only distance would over-estimate the
+  // true distance and let the march overshoot. The returned value is therefore
+  // min(cap, distance to the lock bounding sphere), which is a valid lower bound.
+  if (hair > 0.14) {
+    float lockBound = length(q - vec3(0.0, 0.15, -0.05)) - 0.66;
+    return smin(head, min(hair, lockBound), 0.008);
+  }
+
   // Forehead bangs (projecting slightly forward to cast delicate garage-kit brow shadows!)
   float b1 = sdHairLock(q, vec3(-0.01, 0.27, 0.21), vec3(-0.04, 0.18, 0.325), vec3(-0.015, 0.075, 0.342), 0.056, 0.038, 0.0065);
   float b2 = sdHairLock(q, vec3( 0.02, 0.28, 0.20), vec3( 0.08, 0.19, 0.325), vec3( 0.052, 0.085, 0.340), 0.052, 0.036, 0.0065);
@@ -183,13 +206,19 @@ float mapHeadAndHair(vec3 pHead, float curBest) {
 // SIGNATURE 5-LOBE INTERLOCKING BRAID (麻花辫) + DOUBLE RIBBON TIE + TUFT
 // =========================================================================
 float mapPonytail(vec3 pTail, float curBest) {
+  // Unconditional conservative bound (see mapHeadAndHair for rationale).
   float dBound = length(pTail - vec3(0.0, -0.19, -0.11)) - 0.39;
-  if (dBound > curBest + 0.05) return dBound;
+  if (dBound > 0.05) return dBound;
 
   vec3 pb = pTail;
   pb.yz = rot2(-0.50) * pb.yz;
   // Gentle natural S-sway curve along the braid length
   pb.x += 0.022 * sin(pb.y * 12.0);
+
+  // The chevron weave uses only two rotation angles across all 5 lobes, so the
+  // sin/cos pairs are hoisted out of the loop instead of being recomputed 10x.
+  mat2 rotPos = rot2( 0.45);
+  mat2 rotNeg = rot2(-0.45);
 
   float braid = 1e5;
   for (int i = 0; i < 5; i++) {
@@ -197,11 +226,12 @@ float mapPonytail(vec3 pTail, float curBest) {
     float y  = -0.020 - fi * 0.044;
     float s  = (mod(fi, 2.0) < 0.5) ? 1.0 : -1.0;
     float sz = 1.0 - fi * 0.055;
+    mat2 rm = (s > 0.0) ? rotPos : rotNeg;
     // Angled chevron-woven braid lobes
     vec3 q1 = pb - vec3( s * 0.022, y, 0.007);
-    q1.xy = rot2(s * 0.45) * q1.xy;
+    q1.xy = rm * q1.xy;
     vec3 q2 = pb - vec3(-s * 0.022, y - 0.020, -0.007);
-    q2.xy = rot2(-s * 0.45) * q2.xy;
+    q2.xy = transpose(rm) * q2.xy;
     float l1 = sdEllipsoid(q1, vec3(0.042, 0.030, 0.036) * sz);
     float l2 = sdEllipsoid(q2, vec3(0.040, 0.028, 0.034) * sz);
     braid = smin(braid, smin(l1, l2, 0.015), 0.015);

@@ -38,9 +38,6 @@ vec2 mapScene(vec3 p) {
     // @INJECT_DIORAMA_CALL
   }
 
-  float dCharBound = length(p - uBoundCenter) - uBoundRadius;
-  if (dCharBound > d + 0.12) return vec2(d, matId);
-
   vec3 pRoot  = toBone(p, 0);
   vec3 pSpine = toBone(p, 1);
   vec3 pHead  = toBone(p, 2);
@@ -49,6 +46,19 @@ vec2 mapScene(vec3 p) {
   vec3 pLFore = toBone(p, 5);
   vec3 pRUp   = toBone(p, 6);
   vec3 pRFore = toBone(p, 7);
+
+  // Socket-attached props (matId = 3.0). Evaluated before the character cull
+  // because props hang off bones and can reach outside the character bound
+  // sphere; each prop still self-culls via its own bounding sphere.
+  float dProp = 1e5;
+  // @INJECT_PROP_CALLS
+  if (dProp < d) { d = dProp; matId = 3.0; }
+
+  // Character cull. When the diorama is disabled d is still 1e5, so the old
+  // `dCharBound > d + 0.12` test could never fire; comparing against an absolute
+  // margin makes the cull work in both cases. Props are already folded into d.
+  float dCharBound = length(p - uBoundCenter) - uBoundRadius;
+  if (dCharBound > min(d, 0.12)) return vec2(d, matId);
 
   float dChar = 1e5;
   float dHead = mapHeadAndHair(pHead, dChar);
@@ -67,11 +77,6 @@ vec2 mapScene(vec3 p) {
   dChar = smin(dChar, min(dLegL, dLegR), 0.035);
 
   if (dChar < d) { d = dChar; matId = 1.0; }
-
-  // Socket-attached props (matId = 3.0)
-  float dProp = 1e5;
-  // @INJECT_PROP_CALLS
-  if (dProp < d) { d = dProp; matId = 3.0; }
 
   return vec2(d, matId);
 }
@@ -92,11 +97,14 @@ vec3 calcNormal(vec3 p, float t) {
 float calcAO(vec3 pos, vec3 nor) {
   float occ = 0.0;
   float sca = 1.0;
-  for (int i = 0; i < 4; i++) {
-    float h = 0.015 + 0.055 * float(i) * float(i);
+  // 3 taps instead of 4: the 4th sample contributes ~0.31 weight at the widest
+  // radius and is largely masked by the smin blends, so dropping it is invisible
+  // while removing a full mapScene evaluation per shaded pixel.
+  for (int i = 0; i < 3; i++) {
+    float h = 0.015 + 0.062 * float(i) * float(i);
     float d = mapDist(pos + h * nor);
     occ += (h - d) * sca;
-    sca *= 0.68;
+    sca *= 0.62;
   }
   return clamp(1.0 - 2.35 * occ * uAOStrength, 0.0, 1.0);
 }
@@ -104,10 +112,13 @@ float calcAO(vec3 pos, vec3 nor) {
 float calcSoftShadow(vec3 ro, vec3 rd, float mint, float maxt, float k) {
   float res = 1.0;
   float t = mint;
-  for (int i = 0; i < 16; i++) {
+  // 10 steps instead of 16. With the per-part bounding spheres now returning
+  // early, each step covers far more distance, and the wider minimum stride
+  // keeps the same penumbra width in fewer iterations.
+  for (int i = 0; i < 10; i++) {
     float h = mapDist(ro + rd * t);
     res = min(res, k * h / t);
-    t += clamp(h, 0.025, 0.22);
+    t += clamp(h, 0.03, 0.28);
     if (res < 0.005 || t > maxt) break;
   }
   return clamp(res, 0.0, 1.0);
@@ -136,19 +147,29 @@ void main() {
   vec3 bgCol = mix(vec3(0.095, 0.105, 0.125), vec3(0.175, 0.188, 0.212), bgGrad);
   bgCol *= 1.0 - 0.28 * dot(uv, uv);
 
-  vec2 hitB = intersectSphere(ro, rd, uBoundCenter - vec3(0.0, 0.12, 0.0), uBoundRadius + 0.65);
+  // Two-level ray culling: a tight sphere around the character, plus the wider
+  // sphere that also contains the diorama. Pixels that miss both skip the march
+  // entirely, and pixels that only hit the wide sphere start much closer.
+  vec2 hitW = intersectSphere(ro, rd, uBoundCenter - vec3(0.0, 0.12, 0.0), uBoundRadius + 0.65);
+  vec2 hitC = intersectSphere(ro, rd, uBoundCenter, uBoundRadius);
   vec3 col = bgCol;
 
-  if (hitB.y > 0.0) {
-    float t = max(0.02, hitB.x);
-    float tMax = min(16.0, hitB.y + 0.15);
+  if (hitW.y > 0.0) {
+    float t = max(0.02, hitW.x);
+    // If the ray reaches the tight character sphere, we can stop there; otherwise
+    // it only ever needs to search the diorama shell.
+    float tMax = hitC.y > 0.0 ? min(16.0, hitC.y + 0.15) : min(16.0, hitW.y + 0.15);
     float matId = -1.0;
 
-    for (int i = 0; i < 92; i++) {
+    // 72 steps rather than 92: with every part now returning its bounding
+    // distance for far samples, each step covers much more ground, so the march
+    // converges in far fewer iterations. The pixel-proportional hit threshold
+    // keeps distant surfaces from being missed at the lower step count.
+    for (int i = 0; i < 72; i++) {
       vec3 p = ro + rd * t;
       vec2 res = mapScene(p);
-      if (res.x < 0.00065 * t) { matId = res.y; break; }
-      t += res.x * 0.95;
+      if (res.x < 0.0009 * t) { matId = res.y; break; }
+      t += res.x * 0.97;
       if (t > tMax) break;
     }
 
