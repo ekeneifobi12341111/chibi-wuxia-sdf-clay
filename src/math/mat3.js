@@ -1,8 +1,6 @@
 export const DEG_TO_RAD = Math.PI / 180;
 
-export function mat3Identity() {
-  return [1, 0, 0, 0, 1, 0, 0, 0, 1];
-}
+export function mat3Identity() { return [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
 
 export function mat3Mul(a, b) {
   const out = new Array(9);
@@ -18,11 +16,7 @@ export function mat3Mul(a, b) {
 }
 
 export function mat3Transpose(m) {
-  return [
-    m[0], m[3], m[6],
-    m[1], m[4], m[7],
-    m[2], m[5], m[8]
-  ];
+  return [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 }
 
 export function mat3MulVec(m, v) {
@@ -43,22 +37,11 @@ export function mat3FromEulerXYZ(rx, ry, rz) {
   return mat3Mul(mz, mat3Mul(my, mx));
 }
 
-export function sub3(a, b) {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-export function dot3(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
+export function sub3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+export function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 export function cross3(a, b) {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0]
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
-
 export function normalize3(a) {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];

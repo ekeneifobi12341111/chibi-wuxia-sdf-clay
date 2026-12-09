@@ -1,5 +1,6 @@
 import { DEG_TO_RAD } from '../math/mat3.js';
-import { compileProgram, loadShaderSource } from './shaderLoader.js';
+import { EXPRESSIONS } from '../rig/expressions.js';
+import { compileProgram, composeSceneShaders } from './shaderComposer.js';
 
 export class SdfClayRenderer {
   constructor(canvas) {
@@ -12,39 +13,44 @@ export class SdfClayRenderer {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false
     });
-    if (!this.gl) {
-      throw new Error('当前浏览器不支持 WebGL2，无法运行 SDF 片元着色器。');
-    }
-    this.prog = null;
-    this.uLoc = null;
-    this.currentScale = 1.0;
+    if (!this.gl) throw new Error('当前浏览器不支持 WebGL2。');
+
+    this.vao = this.gl.createVertexArray();
+    this.gl.bindVertexArray(this.vao);
+    this.programCache = new Map();
+    this.activeKey = null;
+    this.activeEntry = null;
   }
 
-  async init() {
-    const [vsSrc, fsSrc] = await Promise.all([
-      loadShaderSource('./shaders/fullscreen.vert.glsl'),
-      loadShaderSource('./shaders/main_clay.frag.glsl')
-    ]);
-    const gl = this.gl;
-    this.prog = compileProgram(gl, vsSrc, fsSrc);
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    gl.useProgram(this.prog);
+  async activateScene(scene) {
+    const key = `${scene.diorama}|${(scene.props || []).slice().sort().join(',')}`;
+    if (this.activeKey === key) return;
 
-    this.uLoc = {
-      res: gl.getUniformLocation(this.prog, 'uRes'),
-      camPos: gl.getUniformLocation(this.prog, 'uCamPos'),
-      camTarget: gl.getUniformLocation(this.prog, 'uCamTarget'),
-      fov: gl.getUniformLocation(this.prog, 'uFov'),
-      matMode: gl.getUniformLocation(this.prog, 'uMatMode'),
-      lightAz: gl.getUniformLocation(this.prog, 'uLightAz'),
-      aoStrength: gl.getUniformLocation(this.prog, 'uAOStrength'),
-      showPlinth: gl.getUniformLocation(this.prog, 'uShowPlinth'),
-      boundCenter: gl.getUniformLocation(this.prog, 'uBoundCenter'),
-      boundRadius: gl.getUniformLocation(this.prog, 'uBoundRadius'),
-      bonePos: gl.getUniformLocation(this.prog, 'uBonePos[0]'),
-      boneInvRot: gl.getUniformLocation(this.prog, 'uBoneInvRot[0]')
-    };
+    if (!this.programCache.has(key)) {
+      const { vsSrc, fsSrc } = await composeSceneShaders(scene);
+      const prog = compileProgram(this.gl, vsSrc, fsSrc);
+      const gl = this.gl;
+      const uLoc = {
+        res: gl.getUniformLocation(prog, 'uRes'),
+        camPos: gl.getUniformLocation(prog, 'uCamPos'),
+        camTarget: gl.getUniformLocation(prog, 'uCamTarget'),
+        fov: gl.getUniformLocation(prog, 'uFov'),
+        matMode: gl.getUniformLocation(prog, 'uMatMode'),
+        lightAz: gl.getUniformLocation(prog, 'uLightAz'),
+        aoStrength: gl.getUniformLocation(prog, 'uAOStrength'),
+        showPlinth: gl.getUniformLocation(prog, 'uShowPlinth'),
+        boundCenter: gl.getUniformLocation(prog, 'uBoundCenter'),
+        boundRadius: gl.getUniformLocation(prog, 'uBoundRadius'),
+        expr: gl.getUniformLocation(prog, 'uExpr'),
+        bonePos: gl.getUniformLocation(prog, 'uBonePos[0]'),
+        boneInvRot: gl.getUniformLocation(prog, 'uBoneInvRot[0]')
+      };
+      this.programCache.set(key, { prog, uLoc });
+    }
+
+    this.activeKey = key;
+    this.activeEntry = this.programCache.get(key);
+    this.gl.useProgram(this.activeEntry.prog);
   }
 
   syncSize(state) {
@@ -56,8 +62,6 @@ export class SdfClayRenderer {
       const base = parseFloat(state.resMode) || 1.0;
       scale = state.camera.dragging ? Math.min(base, 0.75) : base;
     }
-    this.currentScale = scale;
-
     const w = Math.max(2, Math.floor(rect.width * scale));
     const h = Math.max(2, Math.floor(rect.height * scale));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -69,9 +73,11 @@ export class SdfClayRenderer {
   }
 
   render(state, rig, camPos, fov) {
+    if (!this.activeEntry) return;
     const gl = this.gl;
-    const u = this.uLoc;
+    const u = this.activeEntry.uLoc;
     const bound = rig.getBoundCenter();
+    const exprVec = (EXPRESSIONS[state.expression] || EXPRESSIONS.content_smile).vec;
 
     gl.uniform2f(u.res, this.canvas.width, this.canvas.height);
     gl.uniform3f(u.camPos, camPos[0], camPos[1], camPos[2]);
@@ -82,7 +88,8 @@ export class SdfClayRenderer {
     gl.uniform1f(u.aoStrength, state.aoStrength);
     gl.uniform1f(u.showPlinth, state.showPlinth ? 1.0 : 0.0);
     gl.uniform3f(u.boundCenter, bound[0], bound[1], bound[2]);
-    gl.uniform1f(u.boundRadius, 1.32);
+    gl.uniform1f(u.boundRadius, 1.48);
+    gl.uniform4f(u.expr, exprVec[0], exprVec[1], exprVec[2], exprVec[3]);
     gl.uniform3fv(u.bonePos, rig.posFlat);
     gl.uniformMatrix3fv(u.boneInvRot, false, rig.invRotFlat);
 

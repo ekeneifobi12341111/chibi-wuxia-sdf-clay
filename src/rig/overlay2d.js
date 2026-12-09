@@ -40,10 +40,8 @@ export class RigOverlay2D {
     const pts = worldPos.map(project);
     ctx.save();
     ctx.lineCap = 'round';
-
     for (let i = 1; i < BONE_DEFS.length; i++) {
-      const a = pts[BONE_DEFS[i].parent];
-      const b = pts[i];
+      const a = pts[BONE_DEFS[i].parent], b = pts[i];
       if (!a || !b) continue;
       ctx.strokeStyle = 'rgba(214, 182, 140, 0.85)';
       ctx.lineWidth = 2.4 * dpr;
@@ -52,7 +50,6 @@ export class RigOverlay2D {
       ctx.lineTo(b[0], b[1]);
       ctx.stroke();
     }
-
     ctx.font = `${Math.round(10 * dpr)}px sans-serif`;
     for (let i = 0; i < BONE_DEFS.length; i++) {
       const p = pts[i];
@@ -64,7 +61,6 @@ export class RigOverlay2D {
       ctx.arc(p[0], p[1], (i === 0 ? 5.2 : 3.8) * dpr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-
       ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
       ctx.fillText(BONE_DEFS[i].name, p[0] + 7 * dpr, p[1] + 3 * dpr);
     }

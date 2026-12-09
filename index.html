@@ -48,7 +48,7 @@
   <div class="drawer" id="drawer">
     <div class="drawer-tabs">
       <button class="tab-btn active" data-tab="sculpt" type="button">白模检视</button>
-      <button class="tab-btn" data-tab="pose" type="button">姿势预设</button>
+      <button class="tab-btn" data-tab="pose" type="button">场景/表情</button>
       <button class="tab-btn" data-tab="bones" type="button">骨骼调节</button>
     </div>
     <div class="drawer-body">
@@ -85,7 +85,7 @@
         </div>
 
         <div class="toggle-row">
-          <span>雕塑转盘底座</span>
+          <span>显示场景底座</span>
           <label class="switch"><input type="checkbox" id="chkPlinth" checked /><span class="switch-track"></span></label>
         </div>
         <div class="toggle-row">
@@ -100,13 +100,12 @@
 
       <div class="tab-pane" id="pane-pose">
         <div>
-          <div class="section-label"><span>绑定骨骼动作预设</span></div>
-          <div class="pill-grid" id="poseGrid">
-            <button class="pill-btn active" data-pose="apose" type="button">A-Pose 建模</button>
-            <button class="pill-btn" data-pose="idle" type="button">待机呼吸</button>
-            <button class="pill-btn" data-pose="lie" type="button">原图枕头躺</button>
-            <button class="pill-btn" data-pose="wave" type="button">开心挥手</button>
-          </div>
+          <div class="section-label"><span>苏东坡主题场景（按需编译道具/底座）</span></div>
+          <div class="pill-grid" id="poseGrid"></div>
+        </div>
+        <div>
+          <div class="section-label"><span>参数化表情（uExpr 混合）</span></div>
+          <div class="pill-grid" id="exprGrid"></div>
         </div>
         <div class="toggle-row">
           <span>启用呼吸微动</span>

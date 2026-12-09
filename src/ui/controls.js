@@ -1,20 +1,16 @@
+import { EXPRESSIONS } from '../rig/expressions.js';
+import { SCENE_REGISTRY } from '../scenes/registry.js';
 import { CAM_PRESETS, DEFAULT_MANUAL_BONES } from '../state.js';
 
 const BONE_SLIDERS = [
-  ['bHeadY', 'vHeadY', 'headY'],
-  ['bHeadX', 'vHeadX', 'headX'],
-  ['bHeadZ', 'vHeadZ', 'headZ'],
-  ['bTail',  'vTail',  'tail'],
-  ['bSpineX','vSpineX','spineX'],
-  ['bLSh',   'vLSh',   'lSh'],
-  ['bRSh',   'vRSh',   'rSh'],
-  ['bLElb',  'vLElb',  'lElb'],
-  ['bRElb',  'vRElb',  'rElb'],
-  ['bLHip',  'vLHip',  'lHip'],
-  ['bRHip',  'vRHip',  'rHip']
+  ['bHeadY', 'vHeadY', 'headY'], ['bHeadX', 'vHeadX', 'headX'], ['bHeadZ', 'vHeadZ', 'headZ'],
+  ['bTail',  'vTail',  'tail'],  ['bSpineX','vSpineX','spineX'],
+  ['bLSh',   'vLSh',   'lSh'],   ['bRSh',   'vRSh',   'rSh'],
+  ['bLElb',  'vLElb',  'lElb'],  ['bRElb',  'vRElb',  'rElb'],
+  ['bLHip',  'vLHip',  'lHip'],  ['bRHip',  'vRHip',  'rHip']
 ];
 
-export function bindStudioControls(state, { onResizeNeeded }) {
+export function bindStudioControls(state, { onResizeNeeded, onSceneChange }) {
   const drawer = document.getElementById('drawer');
   const refCard = document.getElementById('refCard');
   const btnPanelToggle = document.getElementById('btnPanelToggle');
@@ -26,7 +22,6 @@ export function bindStudioControls(state, { onResizeNeeded }) {
     const collapsed = drawer.classList.toggle('collapsed');
     btnPanelToggle.classList.toggle('active', !collapsed);
   });
-
   btnRefToggle.addEventListener('click', () => {
     const hidden = refCard.classList.toggle('hidden');
     btnRefToggle.classList.toggle('active', !hidden);
@@ -59,6 +54,54 @@ export function bindStudioControls(state, { onResizeNeeded }) {
     });
   });
 
+  // Data-driven Scene buttons from SCENE_REGISTRY
+  const sceneGrid = document.getElementById('poseGrid');
+  sceneGrid.innerHTML = '';
+  Object.values(SCENE_REGISTRY).forEach((sc) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill-btn' + (sc.id === state.sceneId ? ' active' : '');
+    btn.dataset.scene = sc.id;
+    btn.textContent = sc.label;
+    btn.addEventListener('click', () => selectScene(sc.id));
+    sceneGrid.appendChild(btn);
+  });
+
+  // Data-driven Expression buttons from EXPRESSIONS
+  const exprGrid = document.getElementById('exprGrid');
+  exprGrid.innerHTML = '';
+  Object.entries(EXPRESSIONS).forEach(([key, meta]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill-btn' + (key === state.expression ? ' active' : '');
+    btn.dataset.expr = key;
+    btn.textContent = meta.label;
+    btn.addEventListener('click', () => {
+      state.expression = key;
+      exprGrid.querySelectorAll('.pill-btn').forEach((b) => b.classList.toggle('active', b.dataset.expr === key));
+    });
+    exprGrid.appendChild(btn);
+  });
+
+  function selectScene(sceneId) {
+    const sc = SCENE_REGISTRY[sceneId];
+    if (!sc) return;
+    state.sceneId = sc.id;
+    state.pose = sc.pose;
+    state.expression = sc.expression;
+    state.showPlinth = true;
+    document.getElementById('chkPlinth').checked = true;
+    if (sc.camera) {
+      state.camera.targetYaw = sc.camera.yaw;
+      state.camera.targetPitch = sc.camera.pitch;
+      state.camera.targetDist = sc.camera.dist;
+      state.camera.targetCenter = sc.camera.center.slice();
+    }
+    sceneGrid.querySelectorAll('.pill-btn').forEach((b) => b.classList.toggle('active', b.dataset.scene === sc.id));
+    exprGrid.querySelectorAll('.pill-btn').forEach((b) => b.classList.toggle('active', b.dataset.expr === sc.expression));
+    onSceneChange(sc);
+  }
+
   document.querySelectorAll('#matGrid .pill-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#matGrid .pill-btn').forEach((b) => b.classList.remove('active'));
@@ -80,47 +123,21 @@ export function bindStudioControls(state, { onResizeNeeded }) {
     state.lightAzDeg = parseFloat(e.target.value);
     document.getElementById('valLightAz').textContent = state.lightAzDeg + '°';
   });
-
   document.getElementById('rngAO').addEventListener('input', (e) => {
     state.aoStrength = parseFloat(e.target.value) / 100;
     document.getElementById('valAO').textContent = state.aoStrength.toFixed(2);
   });
-
   document.getElementById('chkPlinth').addEventListener('change', (e) => { state.showPlinth = e.target.checked; });
   document.getElementById('chkTurntable').addEventListener('change', (e) => { state.turntable = e.target.checked; });
   document.getElementById('chkBreath').addEventListener('change', (e) => { state.breath = e.target.checked; });
-
-  const selectPose = (pose) => {
-    state.pose = pose;
-    document.querySelectorAll('#poseGrid .pill-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.pose === pose);
-    });
-    if (pose === 'lie') {
-      state.showPlinth = false;
-      document.getElementById('chkPlinth').checked = false;
-      state.camera.targetYaw = 0.55;
-      state.camera.targetPitch = 0.28;
-      state.camera.targetDist = 2.85;
-      state.camera.targetCenter = [0.0, 0.72, -0.05];
-    } else {
-      state.showPlinth = true;
-      document.getElementById('chkPlinth').checked = true;
-      state.camera.targetCenter = [0.0, 0.94, 0.0];
-    }
-  };
-
-  document.querySelectorAll('#poseGrid .pill-btn').forEach((btn) => {
-    btn.addEventListener('click', () => selectPose(btn.dataset.pose));
-  });
 
   BONE_SLIDERS.forEach(([id, valId, key]) => {
     const el = document.getElementById(id);
     const out = document.getElementById(valId);
     el.addEventListener('input', () => {
-      const v = parseFloat(el.value);
-      state.manual[key] = v;
-      out.textContent = v + '°';
-      if (state.pose !== 'apose') selectPose('apose');
+      state.manual[key] = parseFloat(el.value);
+      out.textContent = el.value + '°';
+      if (state.sceneId !== 'apose') selectScene('apose');
     });
   });
 
@@ -130,19 +147,18 @@ export function bindStudioControls(state, { onResizeNeeded }) {
       document.getElementById(id).value = DEFAULT_MANUAL_BONES[key];
       document.getElementById(valId).textContent = DEFAULT_MANUAL_BONES[key] + '°';
     });
-    selectPose('apose');
+    selectScene('apose');
   });
 
   document.querySelectorAll('#camBar .cam-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const key = btn.dataset.cam;
-      const p = CAM_PRESETS[key];
+      const p = CAM_PRESETS[btn.dataset.cam];
       if (!p) return;
       state.camera.targetYaw = p.yaw;
       state.camera.targetPitch = p.pitch;
       state.camera.targetDist = p.dist;
       state.camera.targetCenter = p.center.slice();
-      if (key !== 'reset') {
+      if (btn.dataset.cam !== 'reset') {
         document.querySelectorAll('#camBar .cam-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
       }

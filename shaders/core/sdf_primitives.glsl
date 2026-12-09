@@ -8,6 +8,11 @@ float smax(float a, float b, float k) {
   return -smin(-a, -b, k);
 }
 
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
 float sdEllipsoid(vec3 p, vec3 r) {
   float k0 = length(p / r);
   float k1 = length(p / (r * r));
@@ -54,7 +59,6 @@ float sdCappedCylinder(vec3 p, float h, float r) {
   return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
 }
 
-// Fast 2-segment curved tapered sculpted hair lock
 float sdHairLock(vec3 p, vec3 a, vec3 m, vec3 b, float r0, float r1, float r2) {
   float d1 = sdRoundCone(p, a, m, r0, r1);
   float d2 = sdRoundCone(p, m, b, r1, r2);

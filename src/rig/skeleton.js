@@ -45,9 +45,7 @@ export class SkeletonRig {
       this.posFlat[i * 3 + 0] = this.worldPos[i][0];
       this.posFlat[i * 3 + 1] = this.worldPos[i][1];
       this.posFlat[i * 3 + 2] = this.worldPos[i][2];
-      for (let k = 0; k < 9; k++) {
-        this.invRotFlat[i * 9 + k] = invR[k];
-      }
+      for (let k = 0; k < 9; k++) this.invRotFlat[i * 9 + k] = invR[k];
     }
   }
 

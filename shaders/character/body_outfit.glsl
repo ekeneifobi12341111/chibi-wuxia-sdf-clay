@@ -16,14 +16,12 @@ float mapTorso(vec3 pSpine, vec3 pRoot, float curBest) {
   skirt += drape;
   torso = smin(torso, skirt, 0.045);
 
-  // Cross-collar
   float col1    = sdCapsule(pSpine, vec3(-0.088, 0.375, 0.095), vec3( 0.075, 0.165, 0.188), 0.022);
   float col2    = sdCapsule(pSpine, vec3( 0.088, 0.375, 0.095), vec3(-0.025, 0.235, 0.172), 0.020);
   float colBack = sdTorus(pSpine - vec3(0.0, 0.365, -0.005), vec2(0.096, 0.018));
   float collar  = smin(min(col1, col2), colBack, 0.015);
   torso = smin(torso, collar, 0.012);
 
-  // Sleeveless open-front vest (Bijia)
   float vestOuter    = sdRoundCone(pSpine, vec3(0.0, -0.15, -0.005), vec3(0.0, 0.345, -0.005), 0.275, 0.208);
   float vestFrontGap = sdRoundBox(pSpine - vec3(0.0, 0.08, 0.22), vec3(0.062, 0.32, 0.18), 0.025);
   float sideSlit     = sdRoundBox(vec3(abs(pSpine.x), pSpine.y, pSpine.z) - vec3(0.26, -0.13, 0.0), vec3(0.06, 0.075, 0.032), 0.012);
@@ -33,14 +31,12 @@ float mapTorso(vec3 pSpine, vec3 pRoot, float curBest) {
   vest = smin(vest, vestSh, 0.028);
   torso = smin(torso, vest, 0.014);
 
-  // Vest buttons
   vec3 pBtn = vec3(abs(pSpine.x) - 0.112, pSpine.y, pSpine.z - 0.195);
   float bTop = length(pBtn - vec3(0.0, 0.235, -0.008)) - 0.012;
   float bMid = length(pBtn - vec3(0.0, 0.175,  0.008)) - 0.012;
   float bLow = length(pBtn - vec3(0.0, 0.115,  0.015)) - 0.012;
   torso = smin(torso, min(bTop, min(bMid, bLow)), 0.005);
 
-  // Waist sash & diagonal belt strap
   vec3 pSash = pSpine - vec3(0.0, 0.055, 0.0);
   float sash = sdTorus(vec3(pSash.x * 0.94, pSash.y * 0.62, pSash.z * 1.04), vec2(0.218, 0.048));
   sash += 0.0035 * sin(pSash.y * 95.0);
@@ -52,7 +48,6 @@ float mapTorso(vec3 pSpine, vec3 pRoot, float curBest) {
   beltAll = smin(beltAll, min(knot, tail), 0.008);
   torso = smin(torso, beltAll, 0.010);
 
-  // Hip pouch
   vec3 pPouch = pSpine - vec3(0.228, -0.028, 0.138);
   float pouchBody = sdEllipsoid(pPouch - vec3(0.0, -0.045, 0.0), vec3(0.058, 0.068, 0.052));
   float pouchNeck = sdCappedCylinder(pPouch - vec3(0.0, 0.022, 0.0), 0.018, 0.026);

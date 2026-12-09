@@ -2,6 +2,7 @@ import { OrbitCameraController } from './engine/camera.js';
 import { SdfClayRenderer } from './engine/renderer.js';
 import { RigOverlay2D } from './rig/overlay2d.js';
 import { SkeletonRig } from './rig/skeleton.js';
+import { SCENE_REGISTRY } from './scenes/registry.js';
 import { createInitialState } from './state.js';
 import { bindStudioControls } from './ui/controls.js';
 
@@ -20,7 +21,7 @@ async function bootstrap() {
   const scaleEl = document.getElementById('scaleVal');
 
   const renderer = new SdfClayRenderer(glCanvas);
-  await renderer.init();
+  await renderer.activateScene(SCENE_REGISTRY[state.sceneId]);
 
   const rig = new SkeletonRig();
   const overlay = new RigOverlay2D(rigCanvas);
@@ -32,7 +33,12 @@ async function bootstrap() {
   };
 
   const cameraCtrl = new OrbitCameraController(stageEl, state, syncSizes);
-  bindStudioControls(state, { onResizeNeeded: syncSizes });
+  bindStudioControls(state, {
+    onResizeNeeded: syncSizes,
+    onSceneChange: (scene) => {
+      renderer.activateScene(scene).catch((err) => showError(err?.message || String(err)));
+    }
+  });
   window.addEventListener('resize', syncSizes);
   syncSizes();
 
@@ -44,7 +50,6 @@ async function bootstrap() {
   function frame(now) {
     const dt = Math.min(0.05, (now - lastFrame) * 0.001);
     lastFrame = now;
-
     fpsAccum += dt;
     fpsCount++;
     if (fpsAccum >= 0.4) {
@@ -57,13 +62,10 @@ async function bootstrap() {
     rig.update(state, now * 0.001);
     renderer.render(state, rig, camPos, FOV);
     overlay.draw(state.showSkeleton, rig.worldPos, camPos, state.camera.target, FOV);
-
     requestAnimationFrame(frame);
   }
 
   requestAnimationFrame(frame);
 }
 
-bootstrap().catch((err) => {
-  showError(err?.message || String(err));
-});
+bootstrap().catch((err) => showError(err?.message || String(err)));
